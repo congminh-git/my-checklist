@@ -1,0 +1,118 @@
+import "server-only";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { taskGroups, tasks, type TaskStatus } from "@/lib/db/schema";
+
+export type TaskFilter = "ALL" | TaskStatus | "OVERDUE";
+
+/** "ALL" = every group, "NONE" = ungrouped, or a task_groups.id. */
+export type GroupFilter = "ALL" | "NONE" | string;
+
+export type TaskStats = {
+  total: number;
+  TODO: number;
+  IN_PROGRESS: number;
+  COMPLETED: number;
+  CANCELLED: number;
+  overdue: number;
+};
+
+export type TaskGroupWithCount = {
+  id: string;
+  name: string;
+  description: string | null;
+  taskCount: number;
+};
+
+export async function getTaskGroups(
+  userId: string,
+): Promise<TaskGroupWithCount[]> {
+  return db
+    .select({
+      id: taskGroups.id,
+      name: taskGroups.name,
+      description: taskGroups.description,
+      taskCount: sql<number>`count(${tasks.id})::int`,
+    })
+    .from(taskGroups)
+    .leftJoin(tasks, eq(tasks.groupId, taskGroups.id))
+    .where(eq(taskGroups.userId, userId))
+    .groupBy(taskGroups.id)
+    .orderBy(asc(taskGroups.name));
+}
+
+export async function getTaskStats(userId: string): Promise<TaskStats> {
+  const rows = await db
+    .select({
+      status: tasks.status,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(tasks)
+    .where(eq(tasks.userId, userId))
+    .groupBy(tasks.status);
+
+  const stats: TaskStats = {
+    total: 0,
+    TODO: 0,
+    IN_PROGRESS: 0,
+    COMPLETED: 0,
+    CANCELLED: 0,
+    overdue: 0,
+  };
+
+  for (const row of rows) {
+    stats.total += row.count;
+    if (row.status in stats) {
+      stats[row.status as keyof Omit<TaskStats, "total" | "overdue">] = row.count;
+    }
+  }
+
+  const [overdue] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.userId, userId),
+        sql`${tasks.deadline} IS NOT NULL`,
+        sql`${tasks.deadline} < now()`,
+        sql`${tasks.status} NOT IN ('COMPLETED', 'CANCELLED')`,
+      ),
+    );
+  stats.overdue = overdue?.count ?? 0;
+
+  return stats;
+}
+
+export async function getTasksForUser(
+  userId: string,
+  filter: TaskFilter = "ALL",
+  groupFilter: GroupFilter = "ALL",
+) {
+  const conditions = [eq(tasks.userId, userId)];
+
+  if (filter === "OVERDUE") {
+    conditions.push(
+      sql`${tasks.deadline} IS NOT NULL`,
+      sql`${tasks.deadline} < now()`,
+      sql`${tasks.status} NOT IN ('COMPLETED', 'CANCELLED')`,
+    );
+  } else if (filter !== "ALL") {
+    conditions.push(eq(tasks.status, filter));
+  }
+
+  if (groupFilter === "NONE") {
+    conditions.push(isNull(tasks.groupId));
+  } else if (groupFilter !== "ALL") {
+    conditions.push(eq(tasks.groupId, groupFilter));
+  }
+
+  return db
+    .select()
+    .from(tasks)
+    .where(and(...conditions))
+    .orderBy(
+      sql`CASE WHEN ${tasks.status} IN ('COMPLETED', 'CANCELLED') THEN 1 ELSE 0 END`,
+      sql`${tasks.deadline} ASC NULLS LAST`,
+      asc(tasks.createdAt),
+    );
+}
