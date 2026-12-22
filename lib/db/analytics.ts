@@ -1,7 +1,19 @@
 import "server-only";
-import { and, asc, eq, gte, isNotNull, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { taskGroups, tasks, type TaskStatus } from "@/lib/db/schema";
+import type { SharedGroupIds } from "@/lib/db/queries";
+
+function groupScope(groupIds: SharedGroupIds) {
+  if (!groupIds) return [];
+  const realIds = groupIds.filter((id) => id !== "NONE");
+  const includeUngrouped = groupIds.includes("NONE");
+  const parts = [];
+  if (realIds.length) parts.push(inArray(tasks.groupId, realIds));
+  if (includeUngrouped) parts.push(isNull(tasks.groupId));
+  if (!parts.length) return [sql`false`];
+  return [parts.length === 1 ? parts[0] : or(...parts)!];
+}
 
 export type CalendarTask = {
   id: string;
@@ -79,6 +91,7 @@ export async function getChartData(
   period: ChartPeriod,
   from: Date,
   to: Date,
+  sharedGroupIds: SharedGroupIds = null,
 ): Promise<ChartData> {
   const rows = await db
     .select({
@@ -93,6 +106,7 @@ export async function getChartData(
     .where(
       and(
         eq(tasks.userId, userId),
+        ...groupScope(sharedGroupIds),
         gte(tasks.createdAt, from),
         lt(tasks.createdAt, to),
       ),

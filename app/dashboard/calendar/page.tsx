@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { getTasksWithDeadlines } from "@/lib/db/analytics";
+import { getTaskGroups } from "@/lib/db/queries";
 import { DashboardHeader } from "@/components/dashboard/header";
 import { AppNav } from "@/components/dashboard/app-nav";
 import { CalendarGrid } from "@/components/dashboard/calendar-grid";
@@ -36,8 +37,12 @@ export default async function CalendarPage({
   const to = new Date(month.getFullYear(), month.getMonth() + 1, 1);
 
   let tasks: Awaited<ReturnType<typeof getTasksWithDeadlines>> = [];
+  let groups: Awaited<ReturnType<typeof getTaskGroups>> = [];
   try {
-    tasks = await getTasksWithDeadlines(session.id, from, to);
+    [tasks, groups] = await Promise.all([
+      getTasksWithDeadlines(session.id, from, to),
+      getTaskGroups(session.id),
+    ]);
   } catch (error) {
     console.error("Calendar failed:", error);
   }
@@ -47,7 +52,7 @@ export default async function CalendarPage({
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6 sm:py-10">
-      <DashboardHeader username={session.username} />
+      <DashboardHeader username={session.username} shareGroups={groups} />
       <AppNav active="calendar" />
 
       <div className="mt-6 flex flex-col gap-4">

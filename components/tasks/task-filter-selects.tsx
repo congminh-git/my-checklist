@@ -19,10 +19,12 @@ export function TaskFilterSelects({
   status,
   group,
   groups,
+  basePath = "/dashboard",
 }: {
   status: TaskFilter;
   group: GroupFilter;
   groups: { id: string; name: string; taskCount: number }[];
+  basePath?: string;
 }) {
   const router = useRouter();
 
@@ -31,7 +33,7 @@ export function TaskFilterSelects({
     if (nextStatus !== "ALL") query.set("filter", nextStatus);
     if (nextGroup !== "ALL") query.set("group", nextGroup);
     const qs = query.toString();
-    router.push(qs ? `/dashboard?${qs}` : "/dashboard");
+    router.push(qs ? `${basePath}?${qs}` : basePath);
   }
 
   return (

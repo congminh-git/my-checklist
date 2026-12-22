@@ -49,6 +49,25 @@ There is no registration flow.
 | -------------- | -------- | -------------------------------------------------- |
 | `DATABASE_URL` | yes      | Neon PostgreSQL connection string (server-only)    |
 | `AUTH_SECRET`  | yes      | Secret used to sign session cookies (server-only)   |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | for push | VAPID keys from `npx web-push generate-vapid-keys` |
+| `VAPID_SUBJECT` | for push | `mailto:` contact used by VAPID                    |
+| `CRON_SECRET`  | for cron | Secret checked by `/api/cron/daily-push`            |
+
+Web Push needs a one-time database migration. Run `scripts/001_push_subscriptions.sql`
+in the Neon SQL editor before enabling the reminder button.
+
+Public read-only share links need `scripts/002_share_links.sql` in the Neon SQL
+editor too. The "Chia sẻ" button on the dashboard creates and copies a
+`/share/<token>` URL; anonymous visitors can view that user's tasks and stats
+without signing in. Use the rotate icon next to it to revoke the old link.
+
+Cron runs at 02:00 UTC = 09:00 Vietnam time via `vercel.json` and posts to
+`/api/cron/daily-push` with `Authorization: Bearer $CRON_SECRET`. Vercel injects
+that header automatically; for a manual test:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://<your-domain>/api/cron/daily-push
+```
 
 Never commit `.env` (it is gitignored). Only `.env.example` is committed.
 

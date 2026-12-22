@@ -16,6 +16,8 @@ import { TaskStatsCards } from "@/components/tasks/task-stats";
 import { TaskFilterSelects } from "@/components/tasks/task-filter-selects";
 import { TaskBoard } from "@/components/tasks/task-board";
 import { GroupManager } from "@/components/groups/group-manager";
+import { getUpcomingTasks } from "@/lib/db/upcoming";
+import { upcomingRangeVietnam } from "@/lib/utils/vietnam-time";
 
 // Auth-gated and reads live data per request.
 export const instant = false;
@@ -35,6 +37,7 @@ type DashboardData =
       tasks: Task[];
       stats: TaskStats;
       groups: TaskGroupWithCount[];
+      upcoming: Awaited<ReturnType<typeof getUpcomingTasks>>;
     }
   | { ok: false };
 
@@ -44,12 +47,14 @@ async function loadDashboard(
   groupFilter: GroupFilter,
 ): Promise<DashboardData> {
   try {
-    const [tasks, stats, groups] = await Promise.all([
+    const range = upcomingRangeVietnam(4);
+    const [tasks, stats, groups, upcoming] = await Promise.all([
       getTasksForUser(userId, filter, groupFilter),
       getTaskStats(userId),
       getTaskGroups(userId),
+      getUpcomingTasks(userId, range.from, range.to),
     ]);
-    return { ok: true, tasks, stats, groups };
+    return { ok: true, tasks, stats, groups, upcoming };
   } catch (error) {
     console.error("Dashboard failed:", error);
     return { ok: false };
@@ -106,6 +111,8 @@ export default async function DashboardPage({
         username={session.username}
         filter={filter}
         group={groupFilter}
+        upcomingTasks={data.upcoming}
+        shareGroups={data.groups}
       />
       <AppNav active="list" />
 

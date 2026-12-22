@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BarChart3 } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { getChartData, type ChartPeriod } from "@/lib/db/analytics";
+import { getTaskGroups } from "@/lib/db/queries";
 import { DashboardHeader } from "@/components/dashboard/header";
 import { AppNav } from "@/components/dashboard/app-nav";
 import { ExtraCharts } from "@/components/dashboard/extra-charts";
@@ -52,8 +53,12 @@ export default async function StatsPage({
   );
 
   let chart;
+  let groups: Awaited<ReturnType<typeof getTaskGroups>> = [];
   try {
-    chart = await getChartData(session.id, period, from, to);
+    [chart, groups] = await Promise.all([
+      getChartData(session.id, period, from, to),
+      getTaskGroups(session.id),
+    ]);
   } catch (error) {
     console.error("Stats failed:", error);
     return (
@@ -79,7 +84,7 @@ export default async function StatsPage({
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6 sm:py-10">
-      <DashboardHeader username={session.username} />
+      <DashboardHeader username={session.username} shareGroups={groups} />
       <AppNav active="stats" />
 
       <div className="mt-6 flex flex-col gap-5">

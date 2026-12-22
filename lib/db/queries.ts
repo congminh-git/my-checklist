@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { taskGroups, tasks, type TaskStatus } from "@/lib/db/schema";
 
@@ -41,14 +41,31 @@ export async function getTaskGroups(
     .orderBy(asc(taskGroups.name));
 }
 
-export async function getTaskStats(userId: string): Promise<TaskStats> {
+/** Group ids allowed on a public share link; null means every group. */
+export type SharedGroupIds = string[] | null;
+
+function groupScope(groupIds: SharedGroupIds) {
+  if (!groupIds) return [];
+  const realIds = groupIds.filter((id) => id !== "NONE");
+  const includeUngrouped = groupIds.includes("NONE");
+  const parts = [];
+  if (realIds.length) parts.push(inArray(tasks.groupId, realIds));
+  if (includeUngrouped) parts.push(isNull(tasks.groupId));
+  if (!parts.length) return [sql`false`];
+  return [parts.length === 1 ? parts[0] : or(...parts)!];
+}
+
+export async function getTaskStats(
+  userId: string,
+  groupIds: SharedGroupIds = null,
+): Promise<TaskStats> {
   const rows = await db
     .select({
       status: tasks.status,
       count: sql<number>`count(*)::int`,
     })
     .from(tasks)
-    .where(eq(tasks.userId, userId))
+    .where(and(eq(tasks.userId, userId), ...groupScope(groupIds)))
     .groupBy(tasks.status);
 
   const stats: TaskStats = {
@@ -73,6 +90,7 @@ export async function getTaskStats(userId: string): Promise<TaskStats> {
     .where(
       and(
         eq(tasks.userId, userId),
+        ...groupScope(groupIds),
         sql`${tasks.deadline} IS NOT NULL`,
         sql`${tasks.deadline} < now()`,
         sql`${tasks.status} NOT IN ('COMPLETED', 'CANCELLED')`,
@@ -87,8 +105,9 @@ export async function getTasksForUser(
   userId: string,
   filter: TaskFilter = "ALL",
   groupFilter: GroupFilter = "ALL",
+  sharedGroupIds: SharedGroupIds = null,
 ) {
-  const conditions = [eq(tasks.userId, userId)];
+  const conditions = [eq(tasks.userId, userId), ...groupScope(sharedGroupIds)];
 
   if (filter === "OVERDUE") {
     conditions.push(
