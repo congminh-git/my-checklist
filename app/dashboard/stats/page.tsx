@@ -4,6 +4,12 @@ import { BarChart3 } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { getChartData, type ChartPeriod } from "@/lib/db/analytics";
 import { getTaskGroups } from "@/lib/db/queries";
+import {
+  addVietnamDays,
+  parseVietnamDateParam,
+  startOfVietnamDay,
+  vietnamDateParam,
+} from "@/lib/utils/vietnam-time";
 import { DashboardHeader } from "@/components/dashboard/header";
 import { AppNav } from "@/components/dashboard/app-nav";
 import { ExtraCharts } from "@/components/dashboard/extra-charts";
@@ -17,15 +23,11 @@ const PERIODS: { value: ChartPeriod; label: string }[] = [
 ];
 
 function parseDate(value: string | undefined, fallback: Date): Date {
-  if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const date = new Date(`${value}T00:00:00`);
-    if (!Number.isNaN(date.getTime())) return date;
-  }
-  return fallback;
+  return parseVietnamDateParam(value) ?? fallback;
 }
 
 function dateParam(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return vietnamDateParam(date);
 }
 
 export default async function StatsPage({
@@ -45,12 +47,14 @@ export default async function StatsPage({
   defaultFrom.setDate(defaultFrom.getDate() - (period === "month" ? 29 : 6));
   const from = parseDate(
     typeof params.from === "string" ? params.from : undefined,
-    defaultFrom,
+    startOfVietnamDay(defaultFrom),
   );
-  const to = parseDate(
+  // "Đến ngày" is inclusive: the user's chosen day is fully counted.
+  const toDay = parseDate(
     typeof params.to === "string" ? params.to : undefined,
-    new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1),
+    startOfVietnamDay(now),
   );
+  const to = addVietnamDays(toDay, 1);
 
   let chart;
   let groups: Awaited<ReturnType<typeof getTaskGroups>> = [];
@@ -74,7 +78,7 @@ export default async function StatsPage({
     const query = new URLSearchParams({ period: next });
     if (next === "custom") {
       query.set("from", dateParam(from));
-      query.set("to", dateParam(to));
+      query.set("to", dateParam(toDay));
     }
     return `/dashboard/stats?${query.toString()}`;
   };
@@ -130,7 +134,7 @@ export default async function StatsPage({
               <input
                 type="date"
                 name="to"
-                defaultValue={dateParam(to)}
+                defaultValue={dateParam(toDay)}
                 className="h-10 rounded-xl border border-indigo-200 px-2 text-sm text-slate-700"
               />
             </label>

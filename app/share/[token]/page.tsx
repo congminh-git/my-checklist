@@ -9,7 +9,13 @@ import {
   getTasksForUser,
   type GroupFilter,
 } from "@/lib/db/queries";
-import { parseTaskFilters } from "@/lib/utils/task-filters";
+import { parseTaskFilters, taskFiltersParam } from "@/lib/utils/task-filters";
+import {
+  addVietnamDays,
+  parseVietnamDateParam,
+  startOfVietnamDay,
+  vietnamDateParam,
+} from "@/lib/utils/vietnam-time";
 import { resolveShareToken } from "@/lib/db/share";
 import { TaskStatsCards } from "@/components/tasks/task-stats";
 import { TaskFilterSelects } from "@/components/tasks/task-filter-selects";
@@ -19,15 +25,17 @@ import { ExtraCharts } from "@/components/dashboard/extra-charts";
 export const instant = false;
 
 function parseDate(value: string | undefined, fallback: Date): Date {
-  if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    const date = new Date(`${value}T00:00:00`);
-    if (!Number.isNaN(date.getTime())) return date;
-  }
-  return fallback;
+  return parseVietnamDateParam(value) ?? fallback;
 }
 
+/** Input value for the "to" field shows the inclusive last day. */
 function dateParam(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return vietnamDateParam(date);
+}
+
+/** Exclusive upper bound: the day after the inclusive "to" date. */
+function endOfInclusiveDay(date: Date): Date {
+  return addVietnamDays(startOfVietnamDay(date), 1);
 }
 
 export default async function SharedBoardPage({
@@ -64,12 +72,14 @@ export default async function SharedBoardPage({
   defaultFrom.setDate(defaultFrom.getDate() - 29);
   const from = parseDate(
     typeof query.from === "string" ? query.from : undefined,
-    defaultFrom,
+    startOfVietnamDay(defaultFrom),
   );
-  const to = parseDate(
+  // "Đến ngày" is inclusive: the user's chosen day is fully counted.
+  const toDay = parseDate(
     typeof query.to === "string" ? query.to : undefined,
-    new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1),
+    startOfVietnamDay(new Date()),
   );
+  const to = endOfInclusiveDay(toDay);
 
   const [tasks, stats, groups, chart] = await Promise.all([
     getTasksForUser(owner.userId, filters, groupFilter, sharedGroupIds),
@@ -94,8 +104,15 @@ export default async function SharedBoardPage({
     1,
     ...chart.points.map((point) => Math.max(point.created, point.completed)),
   );
-  const rangeHref = (nextFrom: Date, nextTo: Date) =>
-    `${basePath}?from=${dateParam(nextFrom)}&to=${dateParam(nextTo)}`;
+  const rangeHref = (nextFrom: Date, nextTo: Date) => {
+    const params = new URLSearchParams();
+    const statusParam = taskFiltersParam(filters);
+    if (statusParam) params.set("filter", statusParam);
+    if (groupFilter !== "ALL") params.set("group", groupFilter);
+    params.set("from", dateParam(nextFrom));
+    params.set("to", dateParam(nextTo));
+    return `${basePath}?${params.toString()}`;
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6 sm:py-10">
@@ -142,6 +159,12 @@ export default async function SharedBoardPage({
             action={basePath}
             className="grid grid-cols-2 gap-3 rounded-2xl border border-indigo-100 bg-white p-4 sm:grid-cols-3"
           >
+            {taskFiltersParam(filters) ? (
+              <input type="hidden" name="filter" value={taskFiltersParam(filters)} />
+            ) : null}
+            {groupFilter !== "ALL" ? (
+              <input type="hidden" name="group" value={groupFilter} />
+            ) : null}
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
               Từ ngày
               <input
@@ -156,7 +179,7 @@ export default async function SharedBoardPage({
               <input
                 type="date"
                 name="to"
-                defaultValue={dateParam(to)}
+                defaultValue={dateParam(toDay)}
                 className="h-10 rounded-xl border border-indigo-200 px-2 text-sm text-slate-700"
               />
             </label>
@@ -173,13 +196,8 @@ export default async function SharedBoardPage({
               { label: "30 ngày qua", days: 29 },
               { label: "7 ngày qua", days: 6 },
             ].map(({ label, days }) => {
-              const nextFrom = new Date(now);
-              nextFrom.setDate(nextFrom.getDate() - days);
-              const nextTo = new Date(
-                now.getFullYear(),
-                now.getMonth(),
-                now.getDate() + 1,
-              );
+              const nextTo = startOfVietnamDay(now);
+              const nextFrom = addVietnamDays(nextTo, -days);
               const href = rangeHref(nextFrom, nextTo);
               const active = dateParam(from) === dateParam(nextFrom);
               return (

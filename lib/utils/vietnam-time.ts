@@ -42,6 +42,20 @@ export function lastDaysRangeVietnam(
   return { from: addVietnamDays(today, -(days - 1)), to: addVietnamDays(today, 1) };
 }
 
+/** Parse a `YYYY-MM-DD` date-input value as the start of that Vietnam day. */
+export function parseVietnamDateParam(value: string | undefined): Date | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00+07:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** `YYYY-MM-DD` for a date in Vietnam time, for date inputs. */
+export function vietnamDateParam(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
 /** Format a date for display in Vietnam local time. */
 export function formatVietnamDay(date: Date): string {
   return new Intl.DateTimeFormat("vi-VN", {
