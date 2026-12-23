@@ -8,8 +8,8 @@ import {
   getTaskStats,
   getTasksForUser,
   type GroupFilter,
-  type TaskFilter,
 } from "@/lib/db/queries";
+import { parseTaskFilters } from "@/lib/utils/task-filters";
 import { resolveShareToken } from "@/lib/db/share";
 import { TaskStatsCards } from "@/components/tasks/task-stats";
 import { TaskFilterSelects } from "@/components/tasks/task-filter-selects";
@@ -17,15 +17,6 @@ import { SharedTaskList } from "@/components/share/shared-task-list";
 import { ExtraCharts } from "@/components/dashboard/extra-charts";
 
 export const instant = false;
-
-const VALID_FILTERS: TaskFilter[] = [
-  "ALL",
-  "TODO",
-  "IN_PROGRESS",
-  "COMPLETED",
-  "CANCELLED",
-  "OVERDUE",
-];
 
 function parseDate(value: string | undefined, fallback: Date): Date {
   if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -49,10 +40,11 @@ export default async function SharedBoardPage({
   const sharedGroupIds = owner.sharedGroupIds;
 
   const query = await searchParams;
-  const rawFilter = typeof query.filter === "string" ? query.filter : "ALL";
-  const filter: TaskFilter = VALID_FILTERS.includes(rawFilter as TaskFilter)
-    ? (rawFilter as TaskFilter)
-    : "ALL";
+  const filters = parseTaskFilters(
+    typeof query.filter === "string" || Array.isArray(query.filter)
+      ? query.filter
+      : undefined,
+  );
 
   const rawGroup = typeof query.group === "string" ? query.group : "ALL";
   let groupFilter: GroupFilter = "ALL";
@@ -80,7 +72,7 @@ export default async function SharedBoardPage({
   );
 
   const [tasks, stats, groups, chart] = await Promise.all([
-    getTasksForUser(owner.userId, filter, groupFilter, sharedGroupIds),
+    getTasksForUser(owner.userId, filters, groupFilter, sharedGroupIds),
     getTaskStats(owner.userId, sharedGroupIds),
     getTaskGroups(owner.userId),
     getChartData(owner.userId, "month", from, to, sharedGroupIds),
@@ -223,8 +215,8 @@ export default async function SharedBoardPage({
               <p className="text-xs text-sky-700">Đang làm</p>
               <p className="mt-1 text-2xl font-semibold">{chart.totals.IN_PROGRESS}</p>
             </div>
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-              <p className="text-xs text-amber-700">Quá hạn</p>
+            <div className="rounded-2xl border border-red-200 bg-red-50/70 p-4">
+              <p className="text-xs text-red-700">Quá hạn</p>
               <p className="mt-1 text-2xl font-semibold">{chart.overdue}</p>
             </div>
           </section>
@@ -281,7 +273,7 @@ export default async function SharedBoardPage({
             Danh sách công việc
           </h2>
           <TaskFilterSelects
-            status={filter}
+            status={filters}
             group={groupFilter}
             groups={sharedGroups}
             basePath={basePath}

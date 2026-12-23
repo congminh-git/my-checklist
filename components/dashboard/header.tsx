@@ -3,18 +3,21 @@
 import { CheckSquare } from "lucide-react";
 import { DashboardMenu } from "@/components/dashboard/dashboard-menu";
 import type { UpcomingTask } from "@/lib/db/upcoming";
+import type { CompletedTask } from "@/lib/db/completed";
 
 export function DashboardHeader({
   username,
   filter = "ALL",
   group = "ALL",
   upcomingTasks = [],
+  completedTasks = [],
   shareGroups = [],
 }: {
   username: string;
   filter?: string;
   group?: string;
   upcomingTasks?: UpcomingTask[];
+  completedTasks?: CompletedTask[];
   shareGroups?: { id: string; name: string; taskCount: number }[];
 }) {
   return (
@@ -33,6 +36,7 @@ export function DashboardHeader({
         filter={filter}
         group={group}
         upcomingTasks={upcomingTasks}
+        completedTasks={completedTasks}
         shareGroups={shareGroups}
       />
     </header>

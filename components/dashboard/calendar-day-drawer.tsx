@@ -140,7 +140,7 @@ export function CalendarDayDrawer({
                     <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
                       <span className="flex items-center gap-1">
                         <CalendarClock className="size-3" aria-hidden />
-                        <span className={overdue ? "font-medium text-amber-700" : ""}>
+                        <span className={overdue ? "font-medium text-red-700" : ""}>
                           {overdue ? "Quá hạn " : ""}
                           {timeLabel(task.deadline)}
                         </span>

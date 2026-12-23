@@ -5,10 +5,14 @@ import {
   getTaskStats,
   getTasksForUser,
   type GroupFilter,
-  type TaskFilter,
   type TaskGroupWithCount,
   type TaskStats,
 } from "@/lib/db/queries";
+import {
+  parseTaskFilters,
+  taskFiltersParam,
+  type TaskFilters,
+} from "@/lib/utils/task-filters";
 import type { Task } from "@/lib/db/schema";
 import { DashboardHeader } from "@/components/dashboard/header";
 import { AppNav } from "@/components/dashboard/app-nav";
@@ -17,19 +21,11 @@ import { TaskFilterSelects } from "@/components/tasks/task-filter-selects";
 import { TaskBoard } from "@/components/tasks/task-board";
 import { GroupManager } from "@/components/groups/group-manager";
 import { getUpcomingTasks } from "@/lib/db/upcoming";
-import { upcomingRangeVietnam } from "@/lib/utils/vietnam-time";
+import { getRecentlyCompletedTasks } from "@/lib/db/completed";
+import { upcomingRangeVietnam, lastDaysRangeVietnam } from "@/lib/utils/vietnam-time";
 
 // Auth-gated and reads live data per request.
 export const instant = false;
-
-const VALID_FILTERS: TaskFilter[] = [
-  "ALL",
-  "TODO",
-  "IN_PROGRESS",
-  "COMPLETED",
-  "CANCELLED",
-  "OVERDUE",
-];
 
 type DashboardData =
   | {
@@ -38,23 +34,26 @@ type DashboardData =
       stats: TaskStats;
       groups: TaskGroupWithCount[];
       upcoming: Awaited<ReturnType<typeof getUpcomingTasks>>;
+      completed: Awaited<ReturnType<typeof getRecentlyCompletedTasks>>;
     }
   | { ok: false };
 
 async function loadDashboard(
   userId: string,
-  filter: TaskFilter,
+  filters: TaskFilters,
   groupFilter: GroupFilter,
 ): Promise<DashboardData> {
   try {
     const range = upcomingRangeVietnam(4);
-    const [tasks, stats, groups, upcoming] = await Promise.all([
-      getTasksForUser(userId, filter, groupFilter),
+    const completedRange = lastDaysRangeVietnam(7);
+    const [tasks, stats, groups, upcoming, completed] = await Promise.all([
+      getTasksForUser(userId, filters, groupFilter),
       getTaskStats(userId),
       getTaskGroups(userId),
       getUpcomingTasks(userId, range.from, range.to),
+      getRecentlyCompletedTasks(userId, completedRange.from, completedRange.to),
     ]);
-    return { ok: true, tasks, stats, groups, upcoming };
+    return { ok: true, tasks, stats, groups, upcoming, completed };
   } catch (error) {
     console.error("Dashboard failed:", error);
     return { ok: false };
@@ -68,10 +67,11 @@ export default async function DashboardPage({
   if (!session) redirect("/login");
 
   const params = await searchParams;
-  const rawFilter = typeof params.filter === "string" ? params.filter : "ALL";
-  const filter: TaskFilter = VALID_FILTERS.includes(rawFilter as TaskFilter)
-    ? (rawFilter as TaskFilter)
-    : "ALL";
+  const filters = parseTaskFilters(
+    typeof params.filter === "string" || Array.isArray(params.filter)
+      ? params.filter
+      : undefined,
+  );
 
   const rawGroup = typeof params.group === "string" ? params.group : "ALL";
   let groupFilter: GroupFilter = "ALL";
@@ -86,7 +86,7 @@ export default async function DashboardPage({
     groupFilter = rawGroup;
   }
 
-  const data = await loadDashboard(session.id, filter, groupFilter);
+  const data = await loadDashboard(session.id, filters, groupFilter);
 
   if (!data.ok) {
     return (
@@ -109,9 +109,10 @@ export default async function DashboardPage({
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6 sm:py-10">
       <DashboardHeader
         username={session.username}
-        filter={filter}
+        filter={taskFiltersParam(filters)}
         group={groupFilter}
         upcomingTasks={data.upcoming}
+        completedTasks={data.completed}
         shareGroups={data.groups}
       />
       <AppNav active="list" />
@@ -120,7 +121,7 @@ export default async function DashboardPage({
         <TaskStatsCards stats={data.stats} />
         <GroupManager groups={data.groups} />
         <TaskFilterSelects
-          status={filter}
+          status={filters}
           group={groupFilter}
           groups={data.groups}
         />

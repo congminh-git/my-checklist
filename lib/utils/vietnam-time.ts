@@ -33,6 +33,15 @@ export function upcomingRangeVietnam(
   return { from, to: addVietnamDays(from, days) };
 }
 
+/** Range [today - (days - 1), tomorrow) in Vietnam local time, for "recent" lists. */
+export function lastDaysRangeVietnam(
+  days: number,
+  now = new Date(),
+): { from: Date; to: Date } {
+  const today = startOfVietnamDay(now);
+  return { from: addVietnamDays(today, -(days - 1)), to: addVietnamDays(today, 1) };
+}
+
 /** Format a date for display in Vietnam local time. */
 export function formatVietnamDay(date: Date): string {
   return new Intl.DateTimeFormat("vi-VN", {

@@ -46,7 +46,9 @@ export function SharedTaskList({
             return (
               <li
                 key={task.id}
-                className="rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm"
+                className={`rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm ${
+                  overdue ? "border-l-4 border-l-red-500 bg-red-50/40" : ""
+                }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <h3
@@ -86,7 +88,9 @@ export function SharedTaskList({
                   {task.deadline ? (
                     <span
                       className={`flex items-center gap-1 ${
-                        overdue ? "font-medium text-amber-700" : ""
+                        overdue
+                          ? "rounded-full border border-red-300 bg-red-100 px-2 py-0.5 font-semibold text-red-800"
+                          : ""
                       }`}
                     >
                       {overdue ? (

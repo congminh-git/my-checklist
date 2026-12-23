@@ -156,8 +156,8 @@ export default async function StatsPage({
             <p className="text-xs text-sky-700">Đang làm</p>
             <p className="mt-1 text-2xl font-semibold">{chart.totals.IN_PROGRESS}</p>
           </div>
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-            <p className="text-xs text-amber-700">Quá hạn</p>
+          <div className="rounded-2xl border border-red-200 bg-red-50/70 p-4">
+            <p className="text-xs text-red-700">Quá hạn</p>
             <p className="mt-1 text-2xl font-semibold">{chart.overdue}</p>
           </div>
         </section>

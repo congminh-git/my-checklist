@@ -1,25 +1,27 @@
 import "server-only";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { taskGroups, tasks } from "@/lib/db/schema";
-import type { GroupFilter, TaskFilter } from "@/lib/db/queries";
+import { taskGroups, tasks, type TaskStatus } from "@/lib/db/schema";
+import type { GroupFilter } from "@/lib/db/queries";
+import type { TaskFilter, TaskFilters } from "@/lib/utils/task-filters";
 
 /** Tasks for a user, optionally scoped by the dashboard filters, for export. */
 export async function getTasksForExport(
   userId: string,
-  filter: TaskFilter = "ALL",
+  filter: TaskFilter | TaskFilters = "ALL",
   groupFilter: GroupFilter = "ALL",
 ) {
+  const filters: TaskFilters = Array.isArray(filter) ? filter : [filter];
   const conditions = [eq(tasks.userId, userId)];
 
-  if (filter === "OVERDUE") {
-    conditions.push(
-      sql`${tasks.deadline} IS NOT NULL`,
-      sql`${tasks.deadline} < now()`,
-      sql`${tasks.status} NOT IN ('COMPLETED', 'CANCELLED')`,
-    );
-  } else if (filter !== "ALL") {
-    conditions.push(eq(tasks.status, filter));
+  if (!filters.includes("ALL")) {
+    const parts = filters.map((value) => {
+      if (value === "OVERDUE") {
+        return sql`(${tasks.deadline} IS NOT NULL AND ${tasks.deadline} < now() AND ${tasks.status} NOT IN ('COMPLETED', 'CANCELLED'))`;
+      }
+      return eq(tasks.status, value as TaskStatus);
+    });
+    conditions.push(parts.length === 1 ? parts[0] : or(...parts)!);
   }
 
   if (groupFilter === "NONE") {

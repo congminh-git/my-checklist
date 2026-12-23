@@ -42,7 +42,9 @@ export function TaskCard({
     <button
       type="button"
       onClick={() => onOpen(task)}
-      className={`w-full rounded-2xl border border-indigo-100 bg-white p-4 text-left shadow-sm transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${STATUS_CARD_ACCENT[status]}`}
+      className={`w-full rounded-2xl border border-indigo-100 bg-white p-4 text-left shadow-sm transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+        overdue ? "border-l-4 border-l-red-500 bg-red-50/40" : STATUS_CARD_ACCENT[status]
+      }`}
     >
       <div className="flex items-start justify-between gap-3">
         <h3
@@ -86,7 +88,9 @@ export function TaskCard({
         {task.deadline ? (
           <span
             className={`flex items-center gap-1 ${
-              overdue ? "font-medium text-amber-700" : ""
+              overdue
+                ? "rounded-full border border-red-300 bg-red-100 px-2 py-0.5 font-semibold text-red-800"
+                : ""
             }`}
           >
             {overdue ? (

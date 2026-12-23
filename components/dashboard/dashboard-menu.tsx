@@ -5,8 +5,10 @@ import { logout } from "@/app/actions/auth";
 import { FileSpreadsheet, LogOut, Menu, User, X } from "lucide-react";
 import { PushToggle } from "@/components/dashboard/push-toggle";
 import { UpcomingTasksPopup } from "@/components/dashboard/upcoming-tasks-popup";
+import { CompletedTasksPopup } from "@/components/dashboard/completed-tasks-popup";
 import { ShareGroupsDialog } from "@/components/share/share-groups-dialog";
 import type { UpcomingTask } from "@/lib/db/upcoming";
+import type { CompletedTask } from "@/lib/db/completed";
 
 /** Dropdown chứa toàn bộ tiện ích phụ, mở bằng nút 3 gạch. */
 export function DashboardMenu({
@@ -14,12 +16,14 @@ export function DashboardMenu({
   filter = "ALL",
   group = "ALL",
   upcomingTasks = [],
+  completedTasks = [],
   shareGroups = [],
 }: {
   username: string;
   filter?: string;
   group?: string;
   upcomingTasks?: UpcomingTask[];
+  completedTasks?: CompletedTask[];
   shareGroups?: { id: string; name: string; taskCount: number }[];
 }) {
   const [open, setOpen] = useState(false);
@@ -71,7 +75,11 @@ export function DashboardMenu({
 
           <div className="py-1">
             <div className="px-1 py-1">
-              <UpcomingTasksPopup tasks={upcomingTasks} variant="menu" />
+              <UpcomingTasksPopup tasks={upcomingTasks} />
+            </div>
+
+            <div className="px-1 py-1">
+              <CompletedTasksPopup tasks={completedTasks} />
             </div>
 
             <div className="px-1 py-1">

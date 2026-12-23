@@ -1,19 +1,9 @@
 import { getSession } from "@/lib/auth";
-import {
-  getTasksForExport,
-} from "@/lib/db/export";
-import type { GroupFilter, TaskFilter } from "@/lib/db/queries";
+import { getTasksForExport } from "@/lib/db/export";
+import type { GroupFilter } from "@/lib/db/queries";
+import { parseTaskFilters } from "@/lib/utils/task-filters";
 
 export const instant = false;
-
-const VALID_FILTERS: TaskFilter[] = [
-  "ALL",
-  "TODO",
-  "IN_PROGRESS",
-  "COMPLETED",
-  "CANCELLED",
-  "OVERDUE",
-];
 
 const STATUS_LABELS: Record<string, string> = {
   TODO: "Cần làm",
@@ -50,10 +40,7 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const rawFilter = url.searchParams.get("filter") ?? "ALL";
-  const filter: TaskFilter = VALID_FILTERS.includes(rawFilter as TaskFilter)
-    ? (rawFilter as TaskFilter)
-    : "ALL";
+  const filters = parseTaskFilters(url.searchParams.get("filter") ?? undefined);
 
   const rawGroup = url.searchParams.get("group") ?? "ALL";
   let groupFilter: GroupFilter = "ALL";
@@ -68,7 +55,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const tasks = await getTasksForExport(session.id, filter, groupFilter);
+    const tasks = await getTasksForExport(session.id, filters, groupFilter);
 
     const ExcelJS = (await import("exceljs")).default;
     const workbook = new ExcelJS.Workbook();
