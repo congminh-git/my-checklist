@@ -130,8 +130,8 @@ export async function getTasksForUser(
     .from(tasks)
     .where(and(...conditions))
     .orderBy(
-      sql`CASE WHEN ${tasks.status} IN ('COMPLETED', 'CANCELLED') THEN 1 ELSE 0 END`,
       sql`${tasks.deadline} ASC NULLS LAST`,
+      sql`CASE WHEN ${tasks.status} IN ('COMPLETED', 'CANCELLED') THEN 1 ELSE 0 END`,
       asc(tasks.createdAt),
     );
 }

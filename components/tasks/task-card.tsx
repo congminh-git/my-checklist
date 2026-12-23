@@ -1,7 +1,7 @@
 "use client";
 
 import type { Task } from "@/lib/db/schema";
-import { AlertTriangle, CalendarClock, CheckCircle2, Clock, Folder, StickyNote } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, Circle, Clock, Folder, Loader, StickyNote, XCircle } from "lucide-react";
 import {
   STATUS_BADGE_CLASSES,
   STATUS_LABELS,
@@ -9,6 +9,21 @@ import {
   isOverdue,
 } from "@/lib/utils/tasks";
 import type { TaskStatus } from "@/lib/db/schema";
+
+const STATUS_ICONS: Record<TaskStatus, typeof Circle> = {
+  TODO: Circle,
+  IN_PROGRESS: Loader,
+  COMPLETED: CheckCircle2,
+  CANCELLED: XCircle,
+};
+
+/** Left border tint so the card status reads at a glance. */
+const STATUS_CARD_ACCENT: Record<TaskStatus, string> = {
+  TODO: "border-l-4 border-l-amber-400",
+  IN_PROGRESS: "border-l-4 border-l-sky-400",
+  COMPLETED: "border-l-4 border-l-emerald-400",
+  CANCELLED: "border-l-4 border-l-rose-400",
+};
 
 export function TaskCard({
   task,
@@ -21,12 +36,13 @@ export function TaskCard({
 }) {
   const status = task.status as TaskStatus;
   const overdue = isOverdue(task.deadline, status);
+  const StatusIcon = STATUS_ICONS[status];
 
   return (
     <button
       type="button"
       onClick={() => onOpen(task)}
-      className="w-full rounded-2xl border border-indigo-100 bg-white p-4 text-left shadow-sm transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+      className={`w-full rounded-2xl border border-indigo-100 bg-white p-4 text-left shadow-sm transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${STATUS_CARD_ACCENT[status]}`}
     >
       <div className="flex items-start justify-between gap-3">
         <h3
@@ -39,8 +55,12 @@ export function TaskCard({
           {task.title}
         </h3>
         <span
-          className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATUS_BADGE_CLASSES[status]}`}
+          className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold shadow-sm ${STATUS_BADGE_CLASSES[status]}`}
         >
+          <StatusIcon
+            className={`size-3.5 ${status === "IN_PROGRESS" ? "animate-spin" : ""}`}
+            aria-hidden
+          />
           {STATUS_LABELS[status]}
         </span>
       </div>
